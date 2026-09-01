@@ -47,11 +47,11 @@ ssh <USER>@<JUMP_HOST_IP> "sudo sshd -T | grep -E \
 ```text
 gatewayports yes
 tcpkeepalive yes
-clientaliveinterval 15
-clientalivecountmax 2
+clientaliveinterval 30
+clientalivecountmax 3
 ```
 
-`GatewayPorts yes` 允许隧道端口监听在 `0.0.0.0`。服务端保活会在客户端失联约 30 秒后释放旧监听，避免新隧道因端口仍被占用而持续报 `remote port forwarding failed`。
+`GatewayPorts yes` 允许隧道端口监听在 `0.0.0.0`。服务端保活会在客户端失联约 90 秒后释放旧监听，既能容忍短暂丢包，也能避免新隧道因旧端口长期未释放而持续报 `remote port forwarding failed`。
 
 ### Step 2：开放跳板机安全组端口
 
@@ -69,8 +69,8 @@ clientalivecountmax 2
 ssh \
     -o BatchMode=yes \
     -o StrictHostKeyChecking=accept-new \
-    -o ServerAliveInterval=15 \
-    -o ServerAliveCountMax=2 \
+    -o ServerAliveInterval=30 \
+    -o ServerAliveCountMax=3 \
     -o ExitOnForwardFailure=yes \
     -N -R <PORT>:localhost:22 \
     <USER>@<JUMP_HOST_IP>
@@ -97,8 +97,8 @@ User=<YOUR_USER>
 ExecStart=/usr/bin/ssh \
     -o BatchMode=yes \
     -o StrictHostKeyChecking=accept-new \
-    -o ServerAliveInterval=15 \
-    -o ServerAliveCountMax=2 \
+    -o ServerAliveInterval=30 \
+    -o ServerAliveCountMax=3 \
     -o ExitOnForwardFailure=yes \
     -N -R <PORT>:localhost:22 \
     <USER>@<JUMP_HOST_IP>
@@ -122,7 +122,7 @@ sudo systemctl status ssh-tunnel
 
 ### Step 5：可选的端到端健康检查
 
-`systemd` 只能知道 SSH 进程是否退出，无法发现“进程仍在、端口也在监听，但新连接卡住”的假活状态。健康检查会从内网服务器访问公网 `<JUMP_HOST_IP>:<PORT>`，读取隧道终点的 SSH host key，并与内网服务器自身的 host key 比较。连续两次失败才重启隧道，不需要额外的登录私钥。
+`systemd` 只能知道 SSH 进程是否退出，无法发现“进程仍在、端口也在监听，但新连接卡住”的假活状态。健康检查会从内网服务器访问公网 `<JUMP_HOST_IP>:<PORT>`，读取隧道终点的 SSH host key，并与内网服务器自身的 host key 比较。检查每 30 秒运行一次，连续三轮失败才重启隧道；任意一轮成功都会立即清零失败计数，因此短暂丢包不会反复重启所有现有会话。此检查不需要额外的登录私钥。
 
 先取得内网服务器的 ED25519 host key：
 
@@ -171,8 +171,8 @@ ssh -p <PORT> <INNER_USER>@<JUMP_HOST_IP>
 | 参数 | 作用 |
 |------|------|
 | `-N -R <PORT>:localhost:22` | 反向转发：跳板机 `<PORT>` → 内网机 `22` |
-| `ServerAliveInterval=15` + `ServerAliveCountMax=2` | 客户端连续约 30s 收不到跳板机响应时退出 |
-| `ClientAliveInterval=15` + `ClientAliveCountMax=2` | 跳板机连续约 30s 收不到客户端响应时释放旧监听 |
+| `ServerAliveInterval=30` + `ServerAliveCountMax=3` | 客户端连续约 90s 收不到跳板机响应时退出 |
+| `ClientAliveInterval=30` + `ClientAliveCountMax=3` | 跳板机连续约 90s 收不到客户端响应时释放旧监听 |
 | `ExitOnForwardFailure=yes` | 端口绑定失败时退出（配合 `Restart=always` 自动重试） |
 | `GatewayPorts yes` | 允许远程转发端口对外监听，而不仅限 `127.0.0.1` |
 | `Restart=always` + `RestartSec=10` | 断线后 10s 自动重连 |

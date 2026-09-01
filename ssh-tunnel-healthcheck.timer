@@ -1,10 +1,9 @@
 [Unit]
-Description=Run SSH Reverse Tunnel Health Check Every Minute
+Description=Run SSH Reverse Tunnel Health Check Every 30 Seconds
 
 [Timer]
-OnBootSec=2min
-OnActiveSec=1min
-OnUnitInactiveSec=1min
+OnBootSec=30s
+OnUnitInactiveSec=30s
 AccuracySec=10s
 Persistent=true
 Unit=ssh-tunnel-healthcheck.service

@@ -2,6 +2,8 @@
 set -eu
 
 config_file=/etc/default/ssh-tunnel-healthcheck
+state_file=/run/ssh-tunnel-healthcheck.failures
+failure_limit=3
 
 if [ ! -r "$config_file" ]; then
     echo "Missing $config_file" >&2
@@ -30,15 +32,25 @@ check_tunnel() {
 }
 
 if check_tunnel; then
+    /usr/bin/printf '0\n' > "$state_file"
     exit 0
 fi
 
-/usr/bin/sleep 5
+failure_count=0
+if [ -r "$state_file" ]; then
+    failure_count=$(/usr/bin/cat "$state_file")
+fi
+failure_count=$((failure_count + 1))
 
-if check_tunnel; then
+if [ "$failure_count" -lt "$failure_limit" ]; then
+    /usr/bin/printf '%s\n' "$failure_count" > "$state_file"
+    /usr/bin/logger -t ssh-tunnel-healthcheck \
+        "SSH endpoint check failed ($failure_count/$failure_limit); leaving tunnel running"
     exit 0
 fi
+
+/usr/bin/printf '0\n' > "$state_file"
 
 /usr/bin/logger -t ssh-tunnel-healthcheck \
-    "SSH endpoint check failed twice; restarting $TUNNEL_SERVICE"
+    "SSH endpoint check failed $failure_limit consecutive times; restarting $TUNNEL_SERVICE"
 /usr/bin/systemctl restart "$TUNNEL_SERVICE"
