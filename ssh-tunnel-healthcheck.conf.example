@@ -1,0 +1,9 @@
+# Public jump-host endpoint of the reverse tunnel.
+JUMP_HOST=203.0.113.10
+TUNNEL_PORT=2222
+
+# Run this on the inner server to obtain the value:
+# awk '{print $1 " " $2}' /etc/ssh/ssh_host_ed25519_key.pub
+EXPECTED_HOST_KEY='ssh-ed25519 REPLACE_WITH_INNER_HOST_PUBLIC_KEY'
+
+TUNNEL_SERVICE=ssh-tunnel.service

@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+
+config_file=/etc/default/ssh-tunnel-healthcheck
+
+if [ ! -r "$config_file" ]; then
+    echo "Missing $config_file" >&2
+    exit 1
+fi
+
+. "$config_file"
+
+: "${JUMP_HOST:?JUMP_HOST is required}"
+: "${TUNNEL_PORT:?TUNNEL_PORT is required}"
+: "${EXPECTED_HOST_KEY:?EXPECTED_HOST_KEY is required}"
+
+TUNNEL_SERVICE=${TUNNEL_SERVICE:-ssh-tunnel.service}
+
+check_tunnel() {
+    observed_host_key=$(
+        /usr/bin/timeout 12 /usr/bin/ssh-keyscan \
+            -T 8 \
+            -p "$TUNNEL_PORT" \
+            -t ed25519 \
+            "$JUMP_HOST" 2>/dev/null |
+            /usr/bin/awk 'NF >= 3 { print $2 " " $3; exit }'
+    )
+
+    [ "$observed_host_key" = "$EXPECTED_HOST_KEY" ]
+}
+
+if check_tunnel; then
+    exit 0
+fi
+
+/usr/bin/sleep 5
+
+if check_tunnel; then
+    exit 0
+fi
+
+/usr/bin/logger -t ssh-tunnel-healthcheck \
+    "SSH endpoint check failed twice; restarting $TUNNEL_SERVICE"
+/usr/bin/systemctl restart "$TUNNEL_SERVICE"

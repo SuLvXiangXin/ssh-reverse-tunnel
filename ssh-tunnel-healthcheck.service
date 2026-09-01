@@ -1,0 +1,9 @@
+[Unit]
+Description=SSH Reverse Tunnel End-to-End Health Check
+After=network-online.target ssh-tunnel.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/ssh-tunnel-healthcheck
+TimeoutStartSec=45

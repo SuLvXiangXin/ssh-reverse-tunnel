@@ -1,0 +1,13 @@
+[Unit]
+Description=Run SSH Reverse Tunnel Health Check Every Minute
+
+[Timer]
+OnBootSec=2min
+OnActiveSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=10s
+Persistent=true
+Unit=ssh-tunnel-healthcheck.service
+
+[Install]
+WantedBy=timers.target
